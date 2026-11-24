@@ -1,0 +1,32 @@
+# --- Terraform ---
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# secret variable files (normal terraform.tfvars has no secrets and IS committed)
+*.secret.tfvars
+secrets.auto.tfvars
+
+# --- Secrets and keys ---
+.secrets/
+*.env
+*.pem
+*.key
+*.kdbx
+id_*
+!*.pub
+
+# --- Ansible ---
+*.retry
+.vault_pass*
+
+# --- Editors / OS ---
+.vscode/
+*.swp
