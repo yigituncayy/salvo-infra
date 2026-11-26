@@ -1,0 +1,4 @@
+# Copy to keys.local.auto.tfvars (gitignored) and put your public key(s) in it.
+ssh_public_keys = [
+  "ssh-ed25519 AAAA...REPLACE... user@host",
+]

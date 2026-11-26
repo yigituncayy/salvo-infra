@@ -30,3 +30,7 @@ id_*
 # --- Editors / OS ---
 .vscode/
 *.swp
+
+
+# --- Local, machine-specific values (SSH public keys etc.). Never public. ---
+*.local.auto.tfvars
