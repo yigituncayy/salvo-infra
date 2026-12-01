@@ -22,7 +22,7 @@ resource "proxmox_virtual_environment_vm" "fw01" {
   }
 
   agent {
-    enabled = false
+    enabled = true
   }
 
   cpu {
@@ -45,7 +45,7 @@ resource "proxmox_virtual_environment_vm" "fw01" {
   }
 
   cdrom {
-    file_id   = "local:iso/OPNsense-26.7-dvd-amd64.iso"
+    file_id   = "none"
     interface = "ide2"
   }
 
