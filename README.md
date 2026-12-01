@@ -32,7 +32,7 @@ Full addressing, VLAN plan and VM ID scheme: [docs/network-plan.md](docs/network
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Proxmox baseline, VLAN-aware bridge, cloud-init golden image, control node, RBAC, verified TLS, Terraform provisioning | done |
-| 2 | OPNsense edge firewall: inter-VLAN routing, NAT, DHCP, rules as code | next |
+| 2 | OPNsense edge firewall: inter-VLAN routing, NAT, DHCP, rules as code | in progress |
 | 3 | Active Directory, DNS, DHCP, GPO; domain-joined clients | planned |
 | 4 | Docker platform: Gitea, NetBox (source of truth), reverse proxy, OpenBao (secrets) | planned |
 | 5 | Internal PKI (AD CS) and mail in the DMZ (SPF, DKIM, DMARC) | planned |
@@ -65,6 +65,7 @@ salvo-infra/
 │   ├── network-plan.md   naming, VLANs, addressing, VM IDs
 │   ├── runbooks/         build, verification and rollback procedures
 │   ├── decisions/        Architecture Decision Records
+│   ├── stages/           per-stage record: scope, code as committed, verification
 │   ├── risk-register.md  accepted risks with removal targets
 │   └── lessons-learned.md
 └── README.md

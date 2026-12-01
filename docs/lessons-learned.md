@@ -23,3 +23,29 @@
 - **Symptom:** `cloud-init status` → `running` / `degraded`; `Ign:` lines for the Ubuntu archive in `cloud-init-output.log`.
 - **Cause:** Proxmox-generated cloud-init user-data upgrades packages on first boot; VLAN 10 has no egress until the firewall stage.
 - **Resolution:** accepted until stage 2. Isolated segments: `ciupgrade 0` on the VM and an internal package mirror.
+
+## 4. Valid pool role, still 403 on VM creation
+
+- **Symptom:** creating fw01 from scratch failed twice although the token held all VM privileges on its pool:
+  `403 Permission check failed (/, Sys.Modify)`, then `403 Permission check failed (/vms/101, VM.Config.Options)`.
+  A clean `terraform plan` gave no warning; permissions are only evaluated on write.
+- **Diagnosis:** isolated by removing settings one at a time, then confirmed in the source on the node
+  (`PVE/API2/Qemu.pm`, `PVE/GuestHelpers.pm`):
+  - `startup` is checked against `Sys.Modify` on `/` because boot order is host behaviour;
+  - `assert_tag_permissions` checks `/vms/<id>` with no pool (`check_vm_perm(..., undef, ...)`) before the VM exists and
+    before it joins the pool, so pool-scoped rights do not apply. Clones never hit this path.
+- **Fix:** boot order is owned by the platform admin (`qm set --startup`, `ignore_changes = [startup]`); VMs created
+  from scratch are applied without tags first and tagged in a second, in-place apply. No privilege was widened.
+- **Takeaway:** a 403 names the exact path and privilege; with an open-source platform the check itself can be read and the
+  root cause proven before choosing a fix. Widening the role would have hidden the cause and broken least privilege.
+
+## 5. VPN handshake answered but never received (reply-to)
+
+- **Symptom:** WireGuard client on the WAN subnet: `0 B received`. fw01 `wg show`: correct peer key, bytes received
+  *and* sent. The firewall answered every handshake, but the answers never arrived.
+- **Cause:** pf adds `reply-to <WAN gateway>` to pass rules on interfaces with a gateway, so replies are sent to the gateway's
+  MAC, not to the on-link client. Correct for internet clients and multi-WAN; wrong for a client on the WAN subnet.
+- **Fix:** reply-to disabled on that rule only, then **state table reset**. The existing UDP state kept the old
+  reply-to, and WireGuard reuses the same 5-tuple, so the rule change alone did nothing.
+- **Takeaway:** byte counters on both ends locate a one-way failure in minutes. In pf, a rule change does not alter
+  established states; reset or kill them after changing routing-related rule options.

@@ -28,7 +28,8 @@ sudo pveum role add TF-Node -privs "Sys.Audit"
 | TF-VM | `/pool/salvo` | full lifecycle of pool members only |
 | TF-Datastore | `/storage/local-lvm`, `/storage/local` | disk and cloud-init volume allocation |
 | TF-Template | `/vms/9000` | clone source; template is read-only to automation |
-| TF-Network | `/sdn/zones/localnetwork/vmbr1` | guest NICs on vmbr1 only; vmbr0 is not usable |
+| TF-Network | `/sdn/zones/localnetwork/vmbr1` | guest NICs on the internal bridge |
+| TF-Network | `/sdn/zones/localnetwork/vmbr0` | firewall WAN interfaces only, enforced by review ([ADR-0007](../decisions/0007-terraform-access-to-wan-bridge.md), R-08) |
 | TF-Node | `/nodes/pve` | node status |
 
 ## 3. Service account and token
@@ -39,7 +40,8 @@ sudo pveum user token add terraform@pve ops01 --privsep 1 --expire $(date -d '+9
   --comment "Terraform on ops01 - rotate every 90 days"
 
 for entry in "/pool/salvo:TF-VM" "/storage/local-lvm:TF-Datastore" "/storage/local:TF-Datastore" \
-             "/vms/9000:TF-Template" "/sdn/zones/localnetwork/vmbr1:TF-Network" "/nodes/pve:TF-Node"; do
+             "/vms/9000:TF-Template" "/sdn/zones/localnetwork/vmbr1:TF-Network" \
+             "/sdn/zones/localnetwork/vmbr0:TF-Network" "/nodes/pve:TF-Node"; do
   path="${entry%%:*}"; role="${entry##*:}"
   sudo pveum acl modify "$path" --users terraform@pve --roles "$role"
   sudo pveum acl modify "$path" --tokens 'terraform@pve!ops01' --roles "$role"
@@ -58,7 +60,7 @@ sudo pveum acl list
 sudo pveum user token permissions terraform@pve ops01
 ```
 
-No ACL may exist for the token on `/vms/100` or on vmbr0. From ops01, `GET /cluster/resources?type=vm` with the token returns
+No ACL may exist for the token on `/vms/100`. The vmbr0 ACL exists only per ADR-0007. From ops01, `GET /cluster/resources?type=vm` with the token returns
 only the template and pool members.
 
 ## Token rotation (90 days)

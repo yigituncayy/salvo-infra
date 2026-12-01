@@ -17,6 +17,9 @@ Underlay: Proxmox VE runs nested on VMware Workstation (single host, VT-x passth
 | VMware NAT (VMnet8) | `192.168.123.0/24` | `.1` host adapter, `.2` NAT gateway and DNS forwarder, `.254` VMware DHCP |
 | `vmbr0` on Proxmox | same subnet | Proxmox management: `pve` = `192.168.123.10` |
 
+Underlay address ranges: `.1`-`.9` network infrastructure (gateways, firewalls), `.10`-`.19` hypervisors,
+`.20`-`.99` servers, `.128`-`.254` VMware DHCP.
+
 ## Internal networks (vmbr1)
 
 `vmbr1` is a VLAN-aware Linux bridge with **no physical port**: Salvo's internal switch.
@@ -33,12 +36,14 @@ OPNsense becomes the gateway of every VLAN in stage 2. Until then the VLANs have
 | 60 | MONITOR | 10.10.60.0/24 | Prometheus, Grafana, SIEM |
 | 66 | LAB-ATTACK | 10.10.66.0/24 | Kali |
 | 70 | BRANCH-ANK | 10.20.70.0/24 | "Ankara branch" behind a second firewall (stage 6) |
+| - | VPN-ADMIN | 10.10.99.0/24 | WireGuard tunnel network for administrators (not a VLAN); fw01 `.1`, peers from `.10` |
 
 ## Address assignments
 
 | Host | VM ID | Addresses | Role |
 |---|---|---|---|
 | pve | - | 192.168.123.10/24, gw .2 | Proxmox VE 9.2 hypervisor |
+| fw01 | 101 | WAN vtnet0 192.168.123.3/24 gw .2; LAN trunk vtnet1, VLAN 10 `10.10.10.1/24` | OPNsense edge firewall, gateway of every VLAN |
 | ops01 | 100 | eth0 192.168.123.20/24 gw .2; eth1 10.10.10.20/24 (VLAN 10) | Bastion and IaC control node |
 | test01 | 200 | 10.10.10.30/24 (VLAN 10), no gateway | Reference VM, Terraform-managed, disposable |
 | ubuntu-2404-template | 9000 | - | Cloud-init template |
