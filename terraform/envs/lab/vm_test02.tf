@@ -2,7 +2,7 @@
 resource "proxmox_virtual_environment_vm" "test02" {
   name        = "test02"
   description = "Managed by Terraform (salvo-infra/terraform/envs/lab). Do not edit by hand."
-  tags        = ["terraform", "lab", "test", "vlan20"]
+  tags        = ["terraform", "lab", "test", "vlan30"]
   node_name   = "pve"
   vm_id       = 201
   pool_id     = "salvo"
@@ -41,7 +41,7 @@ resource "proxmox_virtual_environment_vm" "test02" {
 
   network_device {
     bridge  = "vmbr1"
-    vlan_id = 20
+    vlan_id = 30
   }
 
   serial_device {}
@@ -55,14 +55,13 @@ resource "proxmox_virtual_environment_vm" "test02" {
 
     ip_config {
       ipv4 {
-        address = "10.10.20.30/24"
-	gateway = "10.10.20.1"
+	address = "dhcp"
       }
     }
 
     dns {
       domain  = "salvo.internal"
-      servers = ["10.10.20.1"]
+      servers = ["10.10.30.1"]
     }
 
     user_account {
