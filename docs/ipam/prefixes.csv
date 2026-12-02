@@ -1,9 +1,9 @@
 prefix,vlan_id,vlan_name,site,gateway,dhcp_range,status,description
 192.168.123.0/24,,UNDERLAY,lab,192.168.123.2,192.168.123.128-192.168.123.254 (VMware),active,Outer network: VMware NAT (VMnet8); fw01 WAN side
 10.10.10.0/24,10,MGMT,salvo-hq,10.10.10.1,,active,Management: bastion and network device management
-10.10.20.0/24,20,SERVERS,salvo-hq,10.10.20.1,,planned,"AD/DNS/DHCP, file server, internal applications"
-10.10.30.0/24,30,USERS,salvo-hq,10.10.30.1,,planned,Windows clients
-10.10.40.0/24,40,DMZ,salvo-hq,10.10.40.1,,planned,"Mail gateway, reverse proxy"
+10.10.20.0/24,20,SERVERS,salvo-hq,10.10.20.1,,active,"AD/DNS/DHCP, file server, internal applications"
+10.10.30.0/24,30,USERS,salvo-hq,10.10.30.1,10.10.30.100-10.10.30.199 (Kea on fw01),active,Windows clients
+10.10.100.0/24,100,DMZ,salvo-hq,10.10.100.1,,active,"Mail gateway, reverse proxy"
 10.10.50.0/24,50,K8S,salvo-hq,10.10.50.1,,planned,Kubernetes nodes and service IPs
 10.10.60.0/24,60,MONITOR,salvo-hq,10.10.60.1,,planned,"Prometheus, Grafana, SIEM"
 10.10.66.0/24,66,LAB-ATTACK,salvo-hq,10.10.66.1,,planned,Security testing (Kali)

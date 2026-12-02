@@ -3,15 +3,14 @@ address,dns_name,device,vm_id,interface,vlan_id,mac_address,role,status,descript
 192.168.123.2/24,,vmware-nat,,,,,gateway,active,VMware NAT gateway and DNS forwarder (upstream of fw01)
 192.168.123.3/24,fw01-wan.salvo.internal,fw01,101,vtnet0 (WAN),,bc:24:11:be:2b:6c,firewall,active,OPNsense WAN; inbound denied by default
 192.168.123.10/24,pve.salvo.internal,pve,,vmbr0,,,hypervisor,active,Proxmox VE 9.2; GUI/API on 8006
-192.168.123.20/24,ops01.salvo.internal,ops01,100,eth0,,,server,active,Control node and bastion; removed at stage 2 cutover (R-02)
 10.10.10.1/24,fw01.salvo.internal,fw01,101,vtnet1_vlan10 (LAN),10,bc:24:11:f7:ed:ef,gateway,active,VLAN 10 gateway; OPNsense GUI and SSH
-10.10.10.20/24,ops01.salvo.internal,ops01,100,eth1,10,,server,active,Bastion leg in VLAN 10
+10.10.10.20/24,ops01.salvo.internal,ops01,100,eth1,10,,server,active,IaC control node
 10.10.10.30/24,test01.salvo.internal,test01,200,eth0,10,,server,active,"Terraform reference VM, disposable"
-10.10.20.1/24,,fw01,101,vtnet1_vlan20,20,bc:24:11:f7:ed:ef,gateway,planned,VLAN 20 gateway (stage 2.4)
-10.10.30.1/24,,fw01,101,vtnet1_vlan30,30,bc:24:11:f7:ed:ef,gateway,planned,VLAN 30 gateway (stage 2.4)
-10.10.40.1/24,,fw01,101,vtnet1_vlan40,40,bc:24:11:f7:ed:ef,gateway,planned,VLAN 40 gateway (stage 2.4)
-10.10.50.1/24,,fw01,101,vtnet1_vlan50,50,bc:24:11:f7:ed:ef,gateway,planned,VLAN 50 gateway
-10.10.60.1/24,,fw01,101,vtnet1_vlan60,60,bc:24:11:f7:ed:ef,gateway,planned,VLAN 60 gateway
-10.10.66.1/24,,fw01,101,vtnet1_vlan66,66,bc:24:11:f7:ed:ef,gateway,planned,VLAN 66 gateway
+10.10.20.1/24,,fw01,101,vlan0.20,20,bc:24:11:f7:ed:ef,gateway,active,VLAN 20 gateway (stage 2.4)
+10.10.30.1/24,,fw01,101,vlan0.30,30,bc:24:11:f7:ed:ef,gateway,active,VLAN 30 gateway (stage 2.4)
+10.10.100.1/24,,fw01,101,vlan0.100,100,bc:24:11:f7:ed:ef,gateway,active,VLAN 100 gateway (stage 2.4)
+10.10.50.1/24,,fw01,101,vlan0.50,50,bc:24:11:f7:ed:ef,gateway,planned,VLAN 50 gateway
+10.10.60.1/24,,fw01,101,vlan0.60,60,bc:24:11:f7:ed:ef,gateway,planned,VLAN 60 gateway
+10.10.66.1/24,,fw01,101,vlan0.66,66,bc:24:11:f7:ed:ef,gateway,planned,VLAN 66 gateway
 10.10.99.1/24,,fw01,101,wg0 (wg-admin),,,gateway,active,WireGuard admin VPN endpoint; listens on WAN UDP 51820
 10.10.99.10/32,,admin-workstation,,WireGuard tunnel salvo-admin,,,vpn-client,active,Admin VPN peer

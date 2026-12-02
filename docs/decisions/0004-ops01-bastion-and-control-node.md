@@ -1,6 +1,6 @@
 # ADR-0004: ops01 is the automation control node and the bastion
 
-**Status:** accepted, 2026-11-23
+**Status:** accepted, 2026-11-23. The bastion role ended on 2026-12-02: administrators use the VPN ([ADR-0008](0008-admin-vpn.md)). The control node role is unchanged.
 
 ## Context
 Ansible cannot run as a control node on Windows. WSL2 needs Hyper-V, which breaks the nested

@@ -7,22 +7,27 @@ firewall, Active Directory, PKI, mail, monitoring, Kubernetes, a VXLAN/EVPN data
 All provisioning after the initial bootstrap is done through code. Every manual step, design decision and accepted risk is
 documented in [`docs/`](docs/README.md).
 
-## Architecture (stage 1)
+## Architecture
 
 ```mermaid
 flowchart TB
   ws["Admin workstation"]
   subgraph underlay["Underlay 192.168.123.0/24"]
-    pve["pve.salvo.internal<br/>Proxmox VE 9.2"]
-    ops01["ops01<br/>IaC control node + bastion"]
+    gw["NAT gateway .2"]
+    pve["pve .10<br/>Proxmox VE 9.2"]
   end
-  subgraph vmbr1["vmbr1: VLAN-aware bridge"]
-    mgmt["VLAN 10 MGMT 10.10.10.0/24"]
+  fw01["fw01: OPNsense<br/>WAN .3 · WireGuard · NAT · zone rules"]
+  subgraph vmbr1["vmbr1: VLAN-aware bridge, no uplink"]
+    v10["VLAN 10 MGMT 10.10.10.0/24<br/>ops01 .20, test01 .30"]
+    v20["VLAN 20 SERVERS 10.10.20.0/24"]
+    v30["VLAN 30 USERS 10.10.30.0/24"]
+    v100["VLAN 100 DMZ 10.10.100.0/24"]
   end
-  ws -- "SSH (keys only)" --> ops01
-  ops01 -- "Proxmox API, verified TLS,<br/>least-privilege token" --> pve
-  ops01 --- mgmt
-  ws -. "ProxyJump via ops01" .-> mgmt
+  ws -- "WireGuard, UDP 51820" --> fw01
+  ws -- "SSH, HTTPS 8006" --> pve
+  fw01 --- gw
+  fw01 -- "Proxmox API from ops01" --> pve
+  fw01 -- "802.1Q trunk" --- vmbr1
 ```
 
 Full addressing, VLAN plan and VM ID scheme: [docs/network-plan.md](docs/network-plan.md).
@@ -32,7 +37,7 @@ Full addressing, VLAN plan and VM ID scheme: [docs/network-plan.md](docs/network
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Proxmox baseline, VLAN-aware bridge, cloud-init golden image, control node, RBAC, verified TLS, Terraform provisioning | done |
-| 2 | OPNsense edge firewall: inter-VLAN routing, NAT, DHCP, rules as code | in progress |
+| 2 | OPNsense edge firewall: inter-VLAN routing, NAT, DHCP, admin VPN, rules as code | built and tested; MFA and key passphrase open |
 | 3 | Active Directory, DNS, DHCP, GPO; domain-joined clients | planned |
 | 4 | Docker platform: Gitea, NetBox (source of truth), reverse proxy, OpenBao (secrets) | planned |
 | 5 | Internal PKI (AD CS) and mail in the DMZ (SPF, DKIM, DMARC) | planned |
@@ -61,17 +66,20 @@ salvo-infra/
 ├── terraform/
 │   └── envs/
 │       └── lab/          root module: provider, data sources, VM definitions
+├── ansible/
+│   ├── inventories/lab/  hosts and desired state of fw01 (data)
+│   ├── playbooks/        fw01.yml
+│   └── requirements.yml  pinned collection
 ├── docs/
 │   ├── network-plan.md   naming, VLANs, addressing, VM IDs
 │   ├── runbooks/         build, verification and rollback procedures
 │   ├── decisions/        Architecture Decision Records
 │   ├── stages/           per-stage record: scope, code as committed, verification
+│   ├── ipam/             prefixes and addresses (CSV, NetBox import format)
 │   ├── risk-register.md  accepted risks with removal targets
 │   └── lessons-learned.md
 └── README.md
 ```
-
-`ansible/` (inventory, roles, playbooks) and `terraform/modules/` are added with stage 2.
 
 ## Security model
 
@@ -79,10 +87,13 @@ salvo-infra/
   Terraform state and saved plans are never committed.
 - **No workstation-specific values in Git.** SSH public keys live in a gitignored `*.local.auto.tfvars`; an `.example` file documents the format.
 - **Least privilege.** Terraform uses a privilege-separated Proxmox API token with custom roles, scoped to one resource pool,
-  one bridge, the template and the storages it needs. It cannot see the control node.
-- **Verified TLS.** The Proxmox CA is trusted after an out-of-band fingerprint check; insecure mode is never used.
+  two bridges, the template and the storages it needs. It cannot see the control node. Ansible uses its own firewall API account,
+  limited to the privileges its playbooks need and to the address of the control node.
+- **Segmentation.** Zones cannot reach each other or the management plane; every exception is a reviewed rule in Git.
+- **No exposed management.** Administrators enter through WireGuard; no GUI or SSH is reachable from WAN.
+- **Verified TLS.** The Proxmox CA (fingerprint checked out of band) and the firewall CA are trusted on the control node; insecure mode is never used.
 - **Named accounts.** Human admins use named accounts with sudo and key-only SSH; `root` is break-glass only.
-- **Reviewed changes.** Only saved, reviewed Terraform plans are applied.
+- **Reviewed changes.** Only saved, reviewed Terraform plans are applied; Ansible runs in check mode first.
 
 Details: [ADR-0002](docs/decisions/0002-privilege-separated-api-token.md), [ADR-0003](docs/decisions/0003-verified-tls.md),
 [ADR-0005](docs/decisions/0005-public-repository-guardrails.md).
@@ -105,7 +116,15 @@ terraform plan -out=change.tfplan
 terraform apply change.tfplan
 ```
 
-Procedure and plan review rules: [runbook 07](docs/runbooks/07-terraform-first-vm.md).
+```bash
+cd ansible
+pipx inject ansible httpx requests
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook playbooks/fw01.yml --check --diff
+ansible-playbook playbooks/fw01.yml
+```
+
+Procedures: [runbook 07](docs/runbooks/07-terraform-first-vm.md) (Terraform), [runbook 09](docs/runbooks/09-ansible-fw01.md) (Ansible).
 
 ## Conventions
 

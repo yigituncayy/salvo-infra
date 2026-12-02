@@ -49,3 +49,12 @@
   reply-to, and WireGuard reuses the same 5-tuple, so the rule change alone did nothing.
 - **Takeaway:** byte counters on both ends locate a one-way failure in minutes. In pf, a rule change does not alter
   established states; reset or kill them after changing routing-related rule options.
+
+## 6. API accepted an address and ignored it
+
+- **Symptom:** interfaces created through the OPNsense API existed without their IPv4 address. No request failed.
+- **Cause:** the assignment endpoint exists since 26.7, but its address fields only since 26.7.6. The older model drops unknown
+  fields without an error. The request had been written against the source of a newer point release than the one installed.
+- **Fix:** firmware update; the playbook now refuses to run against a version without the field and asserts the result.
+- **Takeaway:** an API success code confirms that the request was accepted, not that the state was reached. Read the state back
+  after writing it, and check API documentation or source at the exact installed version.

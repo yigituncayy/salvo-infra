@@ -1,6 +1,6 @@
-# Runbook 03: ops01, IaC control node and bastion (VM 100)
+# Runbook 03: ops01, IaC control node (VM 100)
 
-ops01 is the only manually built guest. It runs Terraform, Ansible and Git and is the SSH bastion into the internal VLANs
+ops01 is the only manually built guest. It runs Terraform, Ansible and Git. Until the stage 2 cutover it was also the SSH bastion
 ([ADR-0004](../decisions/0004-ops01-bastion-and-control-node.md)). Everything provisioned after it is defined in code.
 
 ## 1. Provisioning (on pve)
@@ -18,7 +18,7 @@ sudo qm disk resize 100 scsi0 32G
 sudo qm start 100
 ```
 
-`net0` provides API reachability before the firewall exists; `net1` is an access port in VLAN 10. Dual-homing is tracked as R-02.
+`net0` provides API reachability before the firewall exists; `net1` is an access port in VLAN 10. Dual-homing (R-02) ended with the cutover in section 6.
 
 After first boot: `cloud-init status --wait`, `sudo apt full-upgrade -y`, `timedatectl` (NTP synchronised).
 
@@ -77,7 +77,7 @@ source ~/.secrets/proxmox.env
 curl -sS -H "Authorization: PVEAPIToken=${PROXMOX_VE_API_TOKEN}" https://pve.salvo.internal:8006/api2/json/version
 ```
 
-## 5. Bastion access
+## 5. Bastion access (until the stage 2 cutover)
 
 Admin workstation `~/.ssh/config`:
 
@@ -92,3 +92,38 @@ Host 10.10.*.*
 ```
 
 Private keys stay on the workstation; ops01 only forwards the session. No route into the VLANs is added on the workstation side.
+
+Replaced by the admin VPN ([runbook 08](08-fw01-provisioning.md), section 4). ops01 is reached at `10.10.10.20`.
+
+## 6. Cutover behind fw01 (2026-12-02)
+
+Volatile trial first, with a scheduled reboot as automatic rollback:
+
+```bash
+sudo shutdown -r +20
+sudo ip route replace default via 10.10.10.1 dev eth1
+sudo resolvectl dns eth1 10.10.10.1
+sudo resolvectl domain eth1 '~.' salvo.internal
+# from a new session to 10.10.10.20:
+sudo ip link set eth0 down
+```
+
+Checked in that state: `git fetch`, `terraform plan` (`No changes.`), `ansible-playbook playbooks/fw01.yml --check` (`changed=0 failed=0`).
+Then `sudo shutdown -c` and, on pve:
+
+```bash
+sudo qm shutdown 100
+sudo qm snapshot 100 pre-cutover
+sudo qm set 100 --delete net0,ipconfig0
+sudo qm set 100 --ipconfig1 ip=10.10.10.20/24,gw=10.10.10.1 --nameserver 10.10.10.1
+sudo qm start 100
+```
+
+Changed cloud-init data counts as a new instance: the network configuration is rewritten and the SSH host keys are regenerated.
+
+**Break-glass (R-12).** With fw01 down, ops01 has no path to the Proxmox API. From pve: roll back or repair fw01 on its console, or
+restore the direct path temporarily:
+
+```bash
+sudo qm set 100 --net0 virtio,bridge=vmbr0 --ipconfig0 ip=192.168.123.20/24
+```

@@ -1,6 +1,6 @@
 # Runbook 08: fw01, OPNsense edge firewall (VM 101)
 
-> Status: stage 2 in progress. Built: VM, installation, admin VPN, hardening, guest agent. Next: VLANs, DHCP, NAT and rules, managed with Ansible.
+> VLANs, rules and DHCP are managed with Ansible: [runbook 09](09-ansible-fw01.md).
 
 fw01 is the default gateway, NAT edge, DHCP server and inter-VLAN policy point for all Salvo VLANs.
 The VM is defined in Terraform; OPNsense itself is installed from the verified vendor ISO, as there is no cloud image.
@@ -217,8 +217,8 @@ WAN addresses are changed from the console only: changing the address of the int
 ## 4. Admin access: WireGuard VPN
 
 Management is never published on WAN ([ADR-0008](../decisions/0008-admin-vpn.md)). Administrators connect to a WireGuard
-instance on fw01 and reach VLAN 10 directly. Interim fallback: SSH local forward through ops01
-(`ssh -N -L 8443:10.10.10.1:443 <admin>@192.168.123.20`, then `https://127.0.0.1:8443`).
+instance on fw01 and reach VLAN 10 directly. Fallback when the VPN is down:
+the fw01 console on Proxmox.
 
 | Item | Value |
 |---|---|
@@ -257,8 +257,7 @@ UDP state keeps the old reply-to, and WireGuard reuses the same 5-tuple, so the 
 | `Test-NetConnection 10.10.10.1 -Port 443` | `TcpTestSucceeded : True` |
 | `https://10.10.10.1` | OPNsense login |
 
-Hosts in VLAN 10 other than fw01 are not reachable over the VPN until the cutover: their default gateway is not fw01 yet,
-so replies to `10.10.99.0/24` take an asymmetric path.
+Hosts are reachable over the VPN only when fw01 is their default gateway; otherwise replies take an asymmetric path.
 
 ## 5. Post-install: guest agent and installer removal
 
@@ -285,7 +284,8 @@ Snapshots taken for a change (`qm snapshot 101 pre-hardening`) are deleted once 
 
 ## 6. Hardening
 
-Snapshot before the change (`sudo qm snapshot 101 pre-hardening`), firmware updated to the latest 26.7.x first.
+Snapshot before the change (`sudo qm snapshot 101 pre-hardening`), firmware updated (System, Firmware, Status, Update).
+Confirm with `opnsense-version`: checking for updates installs nothing. Ansible needs 26.7.6 or newer ([runbook 09](09-ansible-fw01.md)).
 
 | Area | Setting |
 |---|---|
