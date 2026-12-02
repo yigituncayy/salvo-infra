@@ -10,9 +10,68 @@ firewall_aliases:
     type: port
     content: ["22", "443"]
     description: SSH and HTTPS for admins
-
+  - name: WEB_PORTS
+    type: port
+    content: ["80", "443"]
+    description: HTTP and HTTPS
+  - name: RFC1918
+    type: network
+    content: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+    description: All private networks
+  - name: SALVO_ZONES
+    type: network
+    content: ["10.10.20.0/24", "10.10.30.0/24", "10.10.100.0/24"]
+    description: SERVERS, USERS and DMZ networks
 # VLAN 10 was created at the console during installation and is not managed here.
 firewall_vlans:
   - { tag: 20, description: SERVERS, address: 10.10.20.1/24 }
   - { tag: 30, description: USERS, address: 10.10.30.1/24 }
   - { tag: 100, description: DMZ, address: 10.10.100.1/24 }
+
+# Evaluated per interface in sequence order, first match wins.
+# "(self)" is the firewall itself. Everything not listed is denied.
+firewall_rules:
+  - name: DNS to firewall
+    zones: [SERVERS, USERS, DMZ]
+    sequence: 100
+    action: pass
+    protocol: TCP/UDP
+    destination: "(self)"
+    port: "53"
+  - name: NTP to firewall
+    zones: [SERVERS, USERS, DMZ]
+    sequence: 110
+    action: pass
+    protocol: UDP
+    destination: "(self)"
+    port: "123"
+  - name: Ping firewall
+    zones: [SERVERS, USERS, DMZ]
+    sequence: 120
+    action: pass
+    protocol: ICMP
+    destination: "(self)"
+  - name: Block private networks
+    zones: [SERVERS, USERS, DMZ]
+    sequence: 500
+    action: block
+    destination: RFC1918
+    log: true
+  - name: Web to internet
+    zones: [SERVERS, DMZ]
+    sequence: 900
+    action: pass
+    protocol: TCP
+    port: WEB_PORTS
+  - name: Internet
+    zones: [USERS]
+    sequence: 900
+    action: pass
+  - name: SSH to zones
+    zones: [WGADMIN]
+    sequence: 200
+    action: pass
+    protocol: TCP
+    source: 10.10.99.0/24
+    destination: SALVO_ZONES
+    port: "22"

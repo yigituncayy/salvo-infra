@@ -26,6 +26,11 @@
         url: interfaces/assignment/search_item
       register: fw_interfaces
 
+    - name: Require an OPNsense version with interface addresses in the API
+      ansible.builtin.assert:
+        that: fw_interfaces.response.rows | selectattr('ipaddr', 'defined') | list | length > 0
+        fail_msg: OPNsense 26.7.6 or newer is required. Older versions ignore the address silently.
+
     # The collection has no module for interface addresses yet.
     - name: Assign missing VLAN interfaces with their gateway address
       oxlorg.opnsense.raw:
@@ -45,6 +50,25 @@
       when: ('vlan0.' ~ item.tag) not in (fw_interfaces.response.rows | map(attribute='if') | list)
       register: fw_assigned
 
+    - name: Correct VLAN interfaces with a wrong address
+      oxlorg.opnsense.raw:
+        url: "interfaces/assignment/set_item/{{ fw_current.identifier }}"
+        action: post
+        data:
+          interface:
+            enable: "1"
+            type4: staticv4
+            ipaddr: "{{ item.address }}"
+      vars:
+        fw_current: "{{ fw_interfaces.response.rows | selectattr('if', 'equalto', 'vlan0.' ~ item.tag) | first | default({}) }}"
+      loop: "{{ firewall_vlans }}"
+      loop_control:
+        label: "{{ item.description }} {{ item.address }}"
+      when:
+        - fw_current | length > 0
+        - fw_current.ipaddr != item.address
+      register: fw_corrected
+
     - name: Apply pending interface changes
       oxlorg.opnsense.raw:
         url: interfaces/assignment/reconfigure
@@ -52,6 +76,7 @@
         timeout: 60
       when: >-
         fw_assigned is changed or
+        fw_corrected is changed or
         (fw_interfaces.response.rows | rejectattr('pending_action', 'equalto', '') | list | length > 0)
 
     - name: Ensure aliases are defined
@@ -65,3 +90,40 @@
       loop: "{{ firewall_aliases }}"
       loop_control:
         label: "{{ item.name }}"
+
+    - name: Read the resulting interfaces
+      oxlorg.opnsense.raw:
+        url: interfaces/assignment/search_item
+      register: fw_interfaces_final
+
+    - name: Verify the gateway addresses
+      ansible.builtin.assert:
+        that: >-
+          fw_interfaces_final.response.rows
+          | selectattr('if', 'equalto', 'vlan0.' ~ item.tag)
+          | selectattr('ipaddr', 'equalto', item.address) | list | length == 1
+        quiet: true
+      loop: "{{ firewall_vlans }}"
+      loop_control:
+        label: "{{ item.description }} {{ item.address }}"
+      when: not ansible_check_mode
+
+    - name: Ensure zone rules are defined
+      oxlorg.opnsense.rule:
+        description: "{{ item.1 }}: {{ item.0.name }}"
+        match_fields: [description]
+        interface: ["{{ fw_zone_ids[item.1] }}"]
+        sequence: "{{ item.0.sequence }}"
+        action: "{{ item.0.action }}"
+        protocol: "{{ item.0.protocol | default('any') }}"
+        source_net: "{{ item.0.source | default(fw_zone_ids[item.1]) }}"
+        destination_net: "{{ item.0.destination | default('any') }}"
+        destination_port: "{{ item.0.port | default('') }}"
+        log: "{{ item.0.log | default(false) }}"
+        state: present
+        reload: true
+      vars:
+        fw_zone_ids: "{{ fw_interfaces_final.response.rows | items2dict(key_name='descr', value_name='identifier') }}"
+      loop: "{{ firewall_rules | subelements('zones') }}"
+      loop_control:
+        label: "{{ item.1 }}: {{ item.0.name }}"
