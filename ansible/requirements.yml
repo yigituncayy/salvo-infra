@@ -1,0 +1,7 @@
+---
+collections:
+  # Pinned commit: release 26.1.11 predates OPNsense 26.7, main supports it.
+  # Replace with the 26.7 release tag once published.
+  - name: https://github.com/O-X-L/ansible-opnsense.git
+    type: git
+    version: db384316e4225c68e294688fae01fa69f7452d5d

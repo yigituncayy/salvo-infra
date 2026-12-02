@@ -1,0 +1,12 @@
+---
+# Modules run on the control node and talk to the OPNsense API over HTTPS.
+ansible_connection: local
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+opnsense_credential_file: "{{ lookup('env', 'HOME') }}/.secrets/fw01-api.txt"
+
+firewall_aliases:
+  - name: MGMT_ADMIN_PORTS
+    type: port
+    content: ["22", "443"]
+    description: SSH and HTTPS for admins

@@ -1,0 +1,21 @@
+---
+- name: Manage OPNsense firewall aliases
+  hosts: firewalls
+  gather_facts: false
+  module_defaults:
+    group/oxlorg.opnsense.all:
+      firewall: "{{ opnsense_host }}"
+      api_credential_file: "{{ opnsense_credential_file }}"
+      ssl_verify: true
+
+  tasks:
+    - name: Ensure aliases are defined
+      oxlorg.opnsense.alias:
+        name: "{{ item.name }}"
+        type: "{{ item.type }}"
+        content: "{{ item.content }}"
+        description: "{{ item.description }}"
+        state: present
+      loop: "{{ firewall_aliases }}"
+      loop_control:
+        label: "{{ item.name }}"
