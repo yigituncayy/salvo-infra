@@ -6,12 +6,12 @@ resource "proxmox_virtual_environment_vm" "fw01" {
   node_name   = "pve"
   vm_id       = 101
   pool_id     = "salvo"
-  tags      = ["terraform", "firewall", "edge"]  
- # added after creation: Proxmox checks tags on /vms/<id> before pool membership (runbook 08)
+  tags        = ["terraform", "firewall", "edge"]
 
-  on_boot = true
+  on_boot         = true
   keyboard_layout = "tr"
-    # Boot order is host behaviour (Sys.Modify on /): set by the platform admin
+
+  # Boot order is host behaviour (Sys.Modify on /): set by the platform admin
   # on pve (runbook 08), not by automation. Terraform must not fight it.
   lifecycle {
     ignore_changes = [startup]
