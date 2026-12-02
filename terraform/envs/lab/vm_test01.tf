@@ -56,12 +56,13 @@ resource "proxmox_virtual_environment_vm" "test01" {
     ip_config {
       ipv4 {
         address = "10.10.10.30/24"
+	gateway = "10.10.10.1"
       }
     }
 
     dns {
       domain  = "salvo.internal"
-      servers = ["192.168.123.2"]
+      servers = ["10.10.10.1"]
     }
 
     user_account {
