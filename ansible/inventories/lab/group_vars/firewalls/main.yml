@@ -75,3 +75,10 @@ firewall_rules:
     source: 10.10.99.0/24
     destination: SALVO_ZONES
     port: "22"
+
+# Interim DHCP on fw01, replaced by the domain controller in stage 3.
+firewall_dhcp:
+  - zone: USERS
+    subnet: 10.10.30.0/24
+    pool: 10.10.30.100-10.10.30.199
+    gateway: 10.10.30.1

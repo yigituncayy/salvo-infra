@@ -127,3 +127,28 @@
       loop: "{{ firewall_rules | subelements('zones') }}"
       loop_control:
         label: "{{ item.1 }}: {{ item.0.name }}"
+
+    - name: Ensure DHCP subnets are defined
+      oxlorg.opnsense.dhcp_subnet:
+        subnet: "{{ item.subnet }}"
+        description: "{{ item.zone }}"
+        pools: ["{{ item.pool }}"]
+        auto_options: false
+        gateway: ["{{ item.gateway }}"]
+        dns: ["{{ item.gateway }}"]
+        ntp_servers: ["{{ item.gateway }}"]
+        domain: salvo.internal
+        state: present
+        reload: true
+      loop: "{{ firewall_dhcp }}"
+      loop_control:
+        label: "{{ item.zone }} {{ item.pool }}"
+
+    - name: Ensure the DHCP server listens on the client zones
+      oxlorg.opnsense.dhcp_general:
+        enabled: true
+        interfaces: "{{ firewall_dhcp | map(attribute='zone') | map('extract', fw_zone_ids) | list }}"
+        lifetime: 28800
+        reload: true
+      vars:
+        fw_zone_ids: "{{ fw_interfaces_final.response.rows | items2dict(key_name='descr', value_name='identifier') }}"
