@@ -1,5 +1,5 @@
 ---
-- name: Manage OPNsense firewall aliases
+- name: Configure fw01
   hosts: firewalls
   gather_facts: false
   module_defaults:
@@ -9,6 +9,51 @@
       ssl_verify: true
 
   tasks:
+    - name: Ensure VLAN devices exist on the LAN trunk
+      oxlorg.opnsense.interface_vlan:
+        interface: vtnet1
+        vlan: "{{ item.tag }}"
+        device: "vlan0.{{ item.tag }}"
+        description: "{{ item.description }}"
+        state: present
+        reload: true
+      loop: "{{ firewall_vlans }}"
+      loop_control:
+        label: "{{ item.tag }} {{ item.description }}"
+
+    - name: Read assigned interfaces
+      oxlorg.opnsense.raw:
+        url: interfaces/assignment/search_item
+      register: fw_interfaces
+
+    # The collection has no module for interface addresses yet.
+    - name: Assign missing VLAN interfaces with their gateway address
+      oxlorg.opnsense.raw:
+        url: interfaces/assignment/add_item
+        action: post
+        data:
+          interface:
+            if: "vlan0.{{ item.tag }}"
+            descr: "{{ item.description }}"
+            enable: "1"
+            lock: "1"
+            type4: staticv4
+            ipaddr: "{{ item.address }}"
+      loop: "{{ firewall_vlans }}"
+      loop_control:
+        label: "{{ item.description }} {{ item.address }}"
+      when: ('vlan0.' ~ item.tag) not in (fw_interfaces.response.rows | map(attribute='if') | list)
+      register: fw_assigned
+
+    - name: Apply pending interface changes
+      oxlorg.opnsense.raw:
+        url: interfaces/assignment/reconfigure
+        action: post
+        timeout: 60
+      when: >-
+        fw_assigned is changed or
+        (fw_interfaces.response.rows | rejectattr('pending_action', 'equalto', '') | list | length > 0)
+
     - name: Ensure aliases are defined
       oxlorg.opnsense.alias:
         name: "{{ item.name }}"
@@ -16,6 +61,7 @@
         content: "{{ item.content }}"
         description: "{{ item.description }}"
         state: present
+        reload: true
       loop: "{{ firewall_aliases }}"
       loop_control:
         label: "{{ item.name }}"

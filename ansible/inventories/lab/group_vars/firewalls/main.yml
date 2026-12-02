@@ -10,3 +10,9 @@ firewall_aliases:
     type: port
     content: ["22", "443"]
     description: SSH and HTTPS for admins
+
+# VLAN 10 was created at the console during installation and is not managed here.
+firewall_vlans:
+  - { tag: 20, description: SERVERS, address: 10.10.20.1/24 }
+  - { tag: 30, description: USERS, address: 10.10.30.1/24 }
+  - { tag: 100, description: DMZ, address: 10.10.100.1/24 }
