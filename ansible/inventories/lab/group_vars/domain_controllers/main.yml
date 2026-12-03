@@ -1,0 +1,7 @@
+---
+ad_domain: corp.salvo.internal
+ad_netbios: SALVO
+ad_dsrm_password: "{{ lookup('ansible.builtin.file', lookup('env', 'HOME') ~ '/.secrets/dsrm-password') }}"
+
+# fw01 is the only time source the zone policy allows.
+ntp_server: 10.10.20.1

@@ -1,0 +1,41 @@
+---
+- name: Configure the domain controller
+  hosts: domain_controllers
+  gather_facts: false
+
+  tasks:
+    - name: Install AD DS with its management tools
+      ansible.windows.win_feature:
+        name: AD-Domain-Services
+        include_management_tools: true
+        state: present
+
+    - name: Create the forest and restart
+      microsoft.ad.domain:
+        dns_domain_name: "{{ ad_domain }}"
+        domain_netbios_name: "{{ ad_netbios }}"
+        safe_mode_password: "{{ ad_dsrm_password }}"
+        install_dns: true
+        create_dns_delegation: false
+        reboot: true
+        reboot_timeout: 1800
+
+    - name: Use fw01 as time source
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters
+        name: "{{ item.name }}"
+        data: "{{ item.data }}"
+        type: string
+      loop:
+        - { name: NtpServer, data: "{{ ntp_server }},0x8" }
+        - { name: Type, data: NTP }
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart the time service
+
+  handlers:
+    - name: Restart the time service
+      ansible.windows.win_service:
+        name: W32Time
+        start_mode: auto
+        state: restarted
