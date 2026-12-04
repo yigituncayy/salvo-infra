@@ -33,6 +33,25 @@
         label: "{{ item.name }}"
       notify: Restart the time service
 
+    - name: Forward all other names to fw01 only
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Forwarder)
+          $current = Get-DnsServerForwarder
+          $addresses = @($current.IPAddress | ForEach-Object { $_.ToString() }) -join ','
+          if ($addresses -eq $Forwarder -and -not $current.UseRootHint) {
+              $Ansible.Changed = $false
+              return
+          }
+          Set-DnsServerForwarder -IPAddress $Forwarder -UseRootHint $false
+        parameters:
+          Forwarder: "{{ dns_forwarder }}"
+
+    - name: Use its own DNS server
+      ansible.windows.win_dns_client:
+        adapter_names: "*"
+        dns_servers: ["{{ ansible_host }}"]
+
   handlers:
     - name: Restart the time service
       ansible.windows.win_service:

@@ -5,3 +5,6 @@ ad_dsrm_password: "{{ lookup('ansible.builtin.file', lookup('env', 'HOME') ~ '/.
 
 # fw01 is the only time source the zone policy allows.
 ntp_server: 10.10.20.1
+
+# Everything outside the domain goes to fw01 (ADR-0010).
+dns_forwarder: 10.10.20.1

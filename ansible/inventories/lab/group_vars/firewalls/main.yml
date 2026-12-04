@@ -23,6 +23,32 @@ firewall_aliases:
     content: ["10.10.20.0/24", "10.10.30.0/24", "10.10.100.0/24"]
     description: SERVERS, USERS and DMZ networks
 
+  - name: DOMAIN_CONTROLLERS
+    type: host
+    content: ["10.10.20.10"]
+    description: Active Directory domain controllers
+  - name: AD_TCP
+    type: port
+    content: ["53", "88", "135", "389", "445", "464", "636", "3268", "3269", "49152:65535"]
+    description: Domain services over TCP
+  - name: AD_UDP
+    type: port
+    content: ["53", "88", "123", "389", "464"]
+    description: Domain services over UDP
+
+  - name: DOMAIN_CONTROLLERS
+    type: host
+    content: ["10.10.20.10"]
+    description: Active Directory domain controllers
+  - name: AD_TCP
+    type: port
+    content: ["53", "88", "135", "389", "445", "464", "636", "3268", "3269", "49152:65535"]
+    description: Domain services over TCP
+  - name: AD_UDP
+    type: port
+    content: ["53", "88", "123", "389", "464"]
+    description: Domain services over UDP
+
 # VLAN 10 was created at the console during installation and is not managed here.
 firewall_vlans:
   - { tag: 20, description: SERVERS, address: 10.10.20.1/24 }
@@ -77,9 +103,47 @@ firewall_rules:
     destination: SALVO_ZONES
     port: "22"
 
+  - name: AD over TCP
+    zones: [USERS]
+    sequence: 200
+    action: pass
+    protocol: TCP
+    destination: DOMAIN_CONTROLLERS
+    port: AD_TCP
+  - name: AD over UDP
+    zones: [USERS]
+    sequence: 210
+    action: pass
+    protocol: UDP
+    destination: DOMAIN_CONTROLLERS
+    port: AD_UDP
+
+  - name: AD over TCP
+    zones: [USERS]
+    sequence: 200
+    action: pass
+    protocol: TCP
+    destination: DOMAIN_CONTROLLERS
+    port: AD_TCP
+  - name: AD over UDP
+    zones: [USERS]
+    sequence: 210
+    action: pass
+    protocol: UDP
+    destination: DOMAIN_CONTROLLERS
+    port: AD_UDP
+
 # Interim DHCP on fw01, replaced by the domain controller in stage 3.
 firewall_dhcp:
   - zone: USERS
     subnet: 10.10.30.0/24
     pool: 10.10.30.100-10.10.30.199
     gateway: 10.10.30.1
+
+# Infrastructure names are served by fw01, the domain by dc01 (ADR-0010).
+firewall_dns_hosts:
+  - { name: pve, address: 192.168.123.10, description: Proxmox VE host }
+  - { name: ops01, address: 10.10.10.20, description: Control node }
+
+firewall_dns_forwards:
+  - { domain: corp.salvo.internal, server: 10.10.20.10, description: Active Directory }

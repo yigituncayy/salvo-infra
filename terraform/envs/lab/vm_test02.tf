@@ -6,6 +6,8 @@ resource "proxmox_virtual_environment_vm" "test02" {
   node_name   = "pve"
   vm_id       = 201
   pool_id     = "salvo"
+  on_boot     = false
+  started     = false
 
   clone {
     vm_id = 9000
@@ -55,7 +57,7 @@ resource "proxmox_virtual_environment_vm" "test02" {
 
     ip_config {
       ipv4 {
-	address = "dhcp"
+        address = "dhcp"
       }
     }
 
