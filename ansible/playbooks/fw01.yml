@@ -128,30 +128,31 @@
       loop_control:
         label: "{{ item.1 }}: {{ item.0.name }}"
 
-    - name: Ensure DHCP subnets are defined
-      oxlorg.opnsense.dhcp_subnet:
-        subnet: "{{ item.subnet }}"
-        description: "{{ item.zone }}"
-        pools: ["{{ item.pool }}"]
-        auto_options: false
-        gateway: ["{{ item.gateway }}"]
-        dns: ["{{ item.gateway }}"]
-        ntp_servers: ["{{ item.gateway }}"]
-        domain: salvo.internal
+
+    # Server and relay both need UDP port 67, so the local server goes first.
+    - name: Ensure the local DHCP server is off
+      oxlorg.opnsense.dhcp_general:
+        enabled: false
+        interfaces: []
+        reload: true
+
+    - name: Ensure the relay destination is defined
+      oxlorg.opnsense.dhcrelay_destination:
+        name: "{{ firewall_dhcp_relay.name }}"
+        server: "{{ firewall_dhcp_relay.servers }}"
         state: present
         reload: true
-      loop: "{{ firewall_dhcp }}"
-      loop_control:
-        label: "{{ item.zone }} {{ item.pool }}"
 
-    - name: Ensure the DHCP server listens on the client zones
-      oxlorg.opnsense.dhcp_general:
+    - name: Ensure DHCP requests of the client zones are relayed
+      oxlorg.opnsense.dhcrelay_relay:
+        interface: "{{ fw_zone_ids[item] }}"
+        destination: "{{ firewall_dhcp_relay.name }}"
         enabled: true
-        interfaces: "{{ firewall_dhcp | map(attribute='zone') | map('extract', fw_zone_ids) | list }}"
-        lifetime: 28800
+        state: present
         reload: true
       vars:
         fw_zone_ids: "{{ fw_interfaces_final.response.rows | items2dict(key_name='descr', value_name='identifier') }}"
+      loop: "{{ firewall_dhcp_relay.zones }}"
 
     - name: Ensure infrastructure host records
       oxlorg.opnsense.unbound_host:

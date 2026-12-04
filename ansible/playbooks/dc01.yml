@@ -52,6 +52,62 @@
         adapter_names: "*"
         dns_servers: ["{{ ansible_host }}"]
 
+    - name: Install the DHCP server with its management tools
+      ansible.windows.win_feature:
+        name: DHCP
+        include_management_tools: true
+        state: present
+
+    - name: Ensure the DHCP scope and its options
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param($Id, $Name, $Start, $End, $Mask, $Router, $Dns, $Domain, [int]$LeaseHours)
+          $Ansible.Changed = $false
+          $scope = Get-DhcpServerv4Scope | Where-Object { $_.ScopeId.ToString() -eq $Id }
+          if (-not $scope) {
+              Add-DhcpServerv4Scope -Name $Name -StartRange $Start -EndRange $End -SubnetMask $Mask `
+                  -LeaseDuration (New-TimeSpan -Hours $LeaseHours) -State Active
+              $Ansible.Changed = $true
+          }
+          $options = @{ 3 = $Router; 6 = $Dns; 15 = $Domain }
+          foreach ($number in $options.Keys) {
+              $current = Get-DhcpServerv4OptionValue -ScopeId $Id | Where-Object OptionId -eq $number
+              if (($current.Value -join ',') -ne $options[$number]) {
+                  Set-DhcpServerv4OptionValue -ScopeId $Id -OptionId $number -Value $options[$number] -Force
+                  $Ansible.Changed = $true
+              }
+          }
+          if ((Get-DhcpServerv4DnsSetting -ScopeId $Id).DynamicUpdates -ne 'Never') {
+              Set-DhcpServerv4DnsSetting -ScopeId $Id -DynamicUpdates Never
+              $Ansible.Changed = $true
+          }
+        parameters:
+          Id: "{{ dhcp_scope.id }}"
+          Name: "{{ dhcp_scope.name }}"
+          Start: "{{ dhcp_scope.start }}"
+          End: "{{ dhcp_scope.end }}"
+          Mask: "{{ dhcp_scope.mask }}"
+          Router: "{{ dhcp_scope.router }}"
+          Dns: "{{ dhcp_scope.dns }}"
+          Domain: "{{ dhcp_scope.domain }}"
+          LeaseHours: "{{ dhcp_scope.lease_hours }}"
+
+    - name: Authorize the DHCP server in the domain
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param($Address, $Fqdn)
+          $Ansible.Changed = $false
+          $known = Get-DhcpServerInDC | Where-Object { $_.IPAddress.ToString() -eq $Address }
+          if (-not $known) {
+              Add-DhcpServerInDC -DnsName $Fqdn -IPAddress $Address
+              $Ansible.Changed = $true
+          }
+        parameters:
+          Address: "{{ ansible_host }}"
+          Fqdn: "{{ inventory_hostname }}.{{ ad_domain }}"
+
   handlers:
     - name: Restart the time service
       ansible.windows.win_service:

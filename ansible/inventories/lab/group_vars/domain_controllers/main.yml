@@ -8,3 +8,15 @@ ntp_server: 10.10.20.1
 
 # Everything outside the domain goes to fw01 (ADR-0010).
 dns_forwarder: 10.10.20.1
+
+# Clients use the domain controller as DNS server.
+dhcp_scope:
+  id: 10.10.30.0
+  name: USERS
+  start: 10.10.30.100
+  end: 10.10.30.199
+  mask: 255.255.255.0
+  router: 10.10.30.1
+  dns: 10.10.20.10
+  domain: corp.salvo.internal
+  lease_hours: 8
